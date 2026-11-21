@@ -6,6 +6,7 @@ import br.com.anymarket.sdk.exception.HttpClientException;
 import br.com.anymarket.sdk.exception.NotFoundException;
 import br.com.anymarket.sdk.http.headers.IntegrationHeader;
 import br.com.anymarket.sdk.order.dto.Order;
+import br.com.anymarket.sdk.order.dto.OrderItemResource;
 import br.com.anymarket.sdk.order.dto.OrderStatus;
 import br.com.anymarket.sdk.order.dto.OrderTransmissionStatusResource;
 import br.com.anymarket.sdk.order.filters.*;
@@ -14,10 +15,12 @@ import br.com.anymarket.sdk.resource.Link;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.google.common.collect.Lists;
 
+import java.util.Collections;
 import java.util.List;
 
 import static br.com.anymarket.sdk.http.headers.AnymarketHeaderUtils.addModuleOriginHeader;
 import static br.com.anymarket.sdk.http.restdsl.AnyMarketRestDSL.*;
+import static com.google.common.base.Preconditions.checkArgument;
 import static com.google.common.base.Preconditions.checkNotNull;
 import static com.google.common.base.Strings.isNullOrEmpty;
 import static java.lang.String.format;
@@ -195,6 +198,21 @@ public class OrderService {
             .headers(addModuleOriginHeader(headers, this.moduleOrigin))
             .routeParam("id", order.getId().toString())
             .queryString("origin", origin)
+            .getResponse()
+            .to(Order.class);
+    }
+
+    public Order cancelItemsPartially(Long idOrder, List<OrderItemResource> items, IntegrationHeader... headers) {
+        checkNotNull(idOrder, "Erro ao cancelar itens do pedido: Id não informado");
+        checkArgument(items != null && !items.isEmpty(), "Erro ao cancelar itens do pedido: Itens não informados");
+        for (OrderItemResource item : items) {
+            checkArgument(item != null && item.getPartialCancellation() != null,
+                "Erro ao cancelar itens do pedido: Item sem cancelamento parcial informado");
+        }
+        return put(apiEndPointForResource.concat("/orders/{id}"))
+            .body(Collections.singletonMap("items", items))
+            .headers(addModuleOriginHeader(headers, this.moduleOrigin))
+            .routeParam("id", idOrder.toString())
             .getResponse()
             .to(Order.class);
     }
