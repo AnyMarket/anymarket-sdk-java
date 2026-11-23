@@ -139,6 +139,31 @@ public class OrderServiceTest {
     }
 
     @Test
+    public void should_update_order_with_origin_success() {
+        Order order = mock(Order.class);
+        when(order.getId()).thenReturn(10L);
+        Order returned = mock(Order.class);
+
+        try (MockedStatic<AnyMarketRestDSL> dsl = Mockito.mockStatic(AnyMarketRestDSL.class)) {
+            RestRequestWithBody mockPut = mock(RestRequestWithBody.class);
+            dsl.when(() -> AnyMarketRestDSL.put(API_ENDPOINT + "/orders/{id}")).thenReturn(mockPut);
+            when(mockPut.body(any())).thenReturn(mockPut);
+            when(mockPut.headers(any(IntegrationHeader[].class))).thenReturn(mockPut);
+            when(mockPut.routeParam("id", "10")).thenReturn(mockPut);
+            when(mockPut.queryString("origin", "ORIGIN_ERP")).thenReturn(mockPut);
+
+            Response response = mock(Response.class);
+            when(response.to(Order.class)).thenReturn(returned);
+            when(mockPut.getResponse()).thenReturn(response);
+
+            Order result = service.updateOrder(order, "ORIGIN_ERP", new ModuleOriginHeader("TEST"));
+
+            assertSame(returned, result);
+            Mockito.verify(mockPut).queryString("origin", "ORIGIN_ERP");
+        }
+    }
+
+    @Test
     public void should_get_orders_success() {
         Page<Order> page = mock(Page.class);
         when(page.getContent()).thenReturn(Collections.emptyList());
