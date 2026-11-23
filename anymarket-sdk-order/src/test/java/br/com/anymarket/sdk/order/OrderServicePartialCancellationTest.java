@@ -25,10 +25,9 @@ import java.util.Map;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -97,7 +96,7 @@ public class OrderServicePartialCancellationTest {
         OrderItemResource item = new ObjectMapper().readValue("{\"orderItemId\":10}", OrderItemResource.class);
 
         assertEquals(Long.valueOf(10L), item.getOrderItemId());
-        assertTrue(item.getPartialCancellation() == null);
+        assertNull(item.getPartialCancellation());
     }
 
     @Test(expected = NullPointerException.class)
