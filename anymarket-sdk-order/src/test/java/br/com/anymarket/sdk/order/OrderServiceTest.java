@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Collections;
@@ -159,7 +160,7 @@ public class OrderServiceTest {
             Order result = service.updateOrder(order, "ORIGIN_ERP", new ModuleOriginHeader("TEST"));
 
             assertSame(returned, result);
-            Mockito.verify(mockPut).queryString("origin", "ORIGIN_ERP");
+            verify(mockPut).queryString("origin", "ORIGIN_ERP");
         }
     }
 

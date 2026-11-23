@@ -30,7 +30,6 @@ public class OrderService {
     public static final TypeReference<Page<Order>> PAGED_TYPE_REFERENCE = new TypeReference<Page<Order>>() {
     };
     public static final String NEXT_PAGE = "next";
-    private static final String ORDER_BY_ID_PATH = "/orders/{id}";
     private String apiEndPointForResource;
     private String moduleOrigin;
 
@@ -47,7 +46,7 @@ public class OrderService {
 
     public Order getOrder(Long idOrder, IntegrationHeader... headers) {
         checkNotNull(idOrder, "Erro ao recuperar pedido: Id não informado");
-        return get(apiEndPointForResource.concat(ORDER_BY_ID_PATH))
+        return get(orderByIdUrl())
             .headers(addModuleOriginHeader(headers, this.moduleOrigin))
             .routeParam("id", idOrder.toString())
             .getResponse()
@@ -183,7 +182,7 @@ public class OrderService {
     public Order updateOrder(Order order, IntegrationHeader... headers) {
         checkNotNull(order, "Erro ao atualizar pedido: Dados não encontrados.");
         checkNotNull(order.getId(), "Erro ao atualizar pedido: Id não informado");
-        return put(apiEndPointForResource.concat(ORDER_BY_ID_PATH))
+        return put(orderByIdUrl())
             .body(order)
             .headers(addModuleOriginHeader(headers, this.moduleOrigin))
             .routeParam("id", order.getId().toString())
@@ -194,7 +193,7 @@ public class OrderService {
     public Order updateOrder(Order order,  final String origin, IntegrationHeader... headers) {
         checkNotNull(order, "Erro ao atualizar pedido: Dados não encontrados.");
         checkNotNull(order.getId(), "Erro ao atualizar pedido: Id não informado");
-        return put(apiEndPointForResource.concat(ORDER_BY_ID_PATH))
+        return put(orderByIdUrl())
             .body(order)
             .headers(addModuleOriginHeader(headers, this.moduleOrigin))
             .routeParam("id", order.getId().toString())
@@ -210,7 +209,7 @@ public class OrderService {
             checkArgument(item != null && item.getPartialCancellation() != null,
                 "Erro ao cancelar itens do pedido: Item sem cancelamento parcial informado");
         }
-        return put(apiEndPointForResource.concat(ORDER_BY_ID_PATH))
+        return put(orderByIdUrl())
             .body(Collections.singletonMap("items", items))
             .headers(addModuleOriginHeader(headers, this.moduleOrigin))
             .routeParam("id", idOrder.toString())
@@ -258,5 +257,9 @@ public class OrderService {
             .routeParam("id", order.getId().toString())
             .getResponse()
             .to(Order.class);
+    }
+
+    private String orderByIdUrl() {
+        return apiEndPointForResource.concat("/orders/{id}");
     }
 }
