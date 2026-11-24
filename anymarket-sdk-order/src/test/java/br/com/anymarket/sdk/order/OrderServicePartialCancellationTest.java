@@ -18,7 +18,6 @@ import org.mockito.Mockito;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -44,9 +43,9 @@ public class OrderServicePartialCancellationTest {
     }
 
     @Test
-    public void should_put_only_the_items_to_cancel_on_the_order_endpoint() {
+    public void should_put_the_whole_order_so_partner_fields_are_kept() {
         Order returned = mock(Order.class);
-        List<OrderItemResource> items = Arrays.asList(item(10L, "1"), item(11L, "2"));
+        Order order = order(item(10L, "1"), plain(11L));
 
         try (MockedStatic<AnyMarketRestDSL> dsl = Mockito.mockStatic(AnyMarketRestDSL.class)) {
             RestRequestWithBody mockPut = mock(RestRequestWithBody.class);
@@ -58,29 +57,27 @@ public class OrderServicePartialCancellationTest {
             when(response.to(Order.class)).thenReturn(returned);
             when(mockPut.getResponse()).thenReturn(response);
 
-            Order result = service.cancelItemsPartially(123L, items, new ModuleOriginHeader("TEST"));
+            Order result = service.cancelItemsPartially(order, new ModuleOriginHeader("TEST"));
 
             assertSame(returned, result);
             verify(mockPut).routeParam("id", "123");
-            ArgumentCaptor<Object> body = ArgumentCaptor.forClass(Object.class);
-            verify(mockPut).body(body.capture());
-            assertEquals(Collections.singletonMap("items", items), body.getValue());
+            verify(mockPut).body(order);
         }
     }
 
     @Test
     @SuppressWarnings("unchecked")
-    public void should_serialize_only_items_with_partial_cancellation_and_without_order_fields() throws Exception {
-        String json = new ObjectMapper().writeValueAsString(Collections.singletonMap("items",
-            Collections.singletonList(item(10L, "1"))));
+    public void should_serialize_partner_fields_and_partial_cancellation_only_on_the_items_to_cancel() throws Exception {
+        String json = new ObjectMapper().writeValueAsString(order(item(10L, "1"), plain(11L)));
 
         Map<String, Object> parsed = new ObjectMapper().readValue(json, Map.class);
-        assertEquals(Collections.singleton("items"), parsed.keySet());
-        Map<String, Object> item = ((List<Map<String, Object>>) parsed.get("items")).get(0);
-        assertEquals(10, item.get("orderItemId"));
-        Map<String, Object> partial = (Map<String, Object>) item.get("partialCancellation");
+        assertEquals("ERP-1", parsed.get("partnerId"));
+        assertEquals("NUM-1", parsed.get("partnerNumber"));
+        List<Map<String, Object>> items = (List<Map<String, Object>>) parsed.get("items");
+        Map<String, Object> partial = (Map<String, Object>) items.get(0).get("partialCancellation");
         assertEquals(1, partial.get("quantity"));
         assertEquals("OUT_OF_STOCK", partial.get("reason"));
+        assertFalse(items.get(1).containsKey("partialCancellation"));
     }
 
     @Test
@@ -100,20 +97,35 @@ public class OrderServicePartialCancellationTest {
     }
 
     @Test(expected = NullPointerException.class)
+    public void should_require_order() {
+        service.cancelItemsPartially(null);
+    }
+
+    @Test(expected = NullPointerException.class)
     public void should_require_order_id() {
-        service.cancelItemsPartially(null, Collections.singletonList(item(10L, "1")));
+        Order order = order(item(10L, "1"));
+        order.setId(null);
+        service.cancelItemsPartially(order);
     }
 
     @Test(expected = IllegalArgumentException.class)
-    public void should_require_items() {
-        service.cancelItemsPartially(123L, Collections.emptyList());
+    public void should_require_at_least_one_item_with_partial_cancellation() {
+        service.cancelItemsPartially(order(plain(10L), plain(11L)));
     }
 
-    @Test(expected = IllegalArgumentException.class)
-    public void should_require_partial_cancellation_on_every_item() {
-        OrderItemResource plain = new OrderItemResource();
-        plain.setOrderItemId(11L);
-        service.cancelItemsPartially(123L, Arrays.asList(item(10L, "1"), plain));
+    private static Order order(OrderItemResource... items) {
+        Order order = new Order();
+        order.setId(123L);
+        order.setPartnerId("ERP-1");
+        order.setPartnerNumber("NUM-1");
+        order.setItems(Arrays.asList(items));
+        return order;
+    }
+
+    private static OrderItemResource plain(Long id) {
+        OrderItemResource item = new OrderItemResource();
+        item.setOrderItemId(id);
+        return item;
     }
 
     private static OrderItemResource item(Long id, String quantity) {

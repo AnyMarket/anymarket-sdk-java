@@ -13,7 +13,7 @@
 ### Endpoints-chave (exemplos do módulo de pedidos)
 
 - `GET /orders/{id}`, `GET /orders` com filtros (`order/filters/`), `GET /orders/{marketplace}/{id}/status` — `OrderService.java`
-- `PUT /orders/{id}` só com `items[].partialCancellation` — `OrderService.cancelItemsPartially`
+- `PUT /orders/{id}` com a venda completa e `items[].partialCancellation` nos itens a cancelar — `OrderService.cancelItemsPartially(Order)` (o PUT da V2 regrava `partnerId`/`partnerNumber` com o corpo)
 - Pacotes, reservas e devoluções — `OrderPackageService.java`, `OrderReservationService.java`, `OrderReturnService.java`
 
 ## Publicação

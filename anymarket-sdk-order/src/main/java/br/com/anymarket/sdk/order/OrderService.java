@@ -6,7 +6,6 @@ import br.com.anymarket.sdk.exception.HttpClientException;
 import br.com.anymarket.sdk.exception.NotFoundException;
 import br.com.anymarket.sdk.http.headers.IntegrationHeader;
 import br.com.anymarket.sdk.order.dto.Order;
-import br.com.anymarket.sdk.order.dto.OrderItemResource;
 import br.com.anymarket.sdk.order.dto.OrderStatus;
 import br.com.anymarket.sdk.order.dto.OrderTransmissionStatusResource;
 import br.com.anymarket.sdk.order.filters.*;
@@ -15,7 +14,6 @@ import br.com.anymarket.sdk.resource.Link;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.google.common.collect.Lists;
 
-import java.util.Collections;
 import java.util.List;
 
 import static br.com.anymarket.sdk.http.headers.AnymarketHeaderUtils.addModuleOriginHeader;
@@ -202,17 +200,22 @@ public class OrderService {
             .to(Order.class);
     }
 
-    public Order cancelItemsPartially(Long idOrder, List<OrderItemResource> items, IntegrationHeader... headers) {
-        checkNotNull(idOrder, "Erro ao cancelar itens do pedido: Id não informado");
-        checkArgument(items != null && !items.isEmpty(), "Erro ao cancelar itens do pedido: Itens não informados");
-        for (OrderItemResource item : items) {
-            checkArgument(item != null && item.getPartialCancellation() != null,
-                "Erro ao cancelar itens do pedido: Item sem cancelamento parcial informado");
-        }
+    /**
+     * Cancela parcialmente itens da venda pelo {@code PUT /orders/{id}}. O {@code PUT} da API V2 regrava os dados da
+     * venda com o corpo recebido (por exemplo {@code partnerId} e {@code partnerNumber}), então a venda vai completa,
+     * como no {@link #updateOrder(Order, IntegrationHeader...)}: leia com {@link #getOrder(Long, IntegrationHeader...)},
+     * informe {@code partialCancellation} só nos itens a cancelar e envie. Não altere o status no mesmo envio.
+     */
+    public Order cancelItemsPartially(Order order, IntegrationHeader... headers) {
+        checkNotNull(order, "Erro ao cancelar itens do pedido: Dados não encontrados.");
+        checkNotNull(order.getId(), "Erro ao cancelar itens do pedido: Id não informado");
+        checkArgument(order.getItems() != null && order.getItems().stream()
+                .anyMatch(item -> item != null && item.getPartialCancellation() != null),
+            "Erro ao cancelar itens do pedido: Nenhum item com cancelamento parcial informado");
         return put(orderByIdUrl())
-            .body(Collections.singletonMap("items", items))
+            .body(order)
             .headers(addModuleOriginHeader(headers, this.moduleOrigin))
-            .routeParam("id", idOrder.toString())
+            .routeParam("id", order.getId().toString())
             .getResponse()
             .to(Order.class);
     }
