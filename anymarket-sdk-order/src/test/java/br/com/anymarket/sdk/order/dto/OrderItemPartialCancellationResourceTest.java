@@ -63,4 +63,12 @@ public class OrderItemPartialCancellationResourceTest {
         assertNull(new OrderItemPartialCancellationResource(BigDecimal.ONE, OrderCancellationCode.WITHOUT_STOCK)
             .getEventId());
     }
+
+    @Test
+    public void should_omit_event_id_from_json_when_absent() throws Exception {
+        String json = mapper.writeValueAsString(
+            new OrderItemPartialCancellationResource(BigDecimal.ONE, OrderCancellationCode.WITHOUT_STOCK));
+
+        assertTrue(!json.contains("eventId"));
+    }
 }

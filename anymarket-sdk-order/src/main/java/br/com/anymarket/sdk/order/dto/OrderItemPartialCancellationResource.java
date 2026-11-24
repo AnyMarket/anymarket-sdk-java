@@ -1,6 +1,7 @@
 package br.com.anymarket.sdk.order.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.google.common.base.MoreObjects;
 
@@ -20,6 +21,7 @@ public class OrderItemPartialCancellationResource {
      * cancela de novo; sem ela, cada requisição é um novo cancelamento.
      */
     @JsonProperty("eventId")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private String eventId;
 
     public OrderItemPartialCancellationResource() {
