@@ -15,12 +15,24 @@ public class OrderItemPartialCancellationResource {
     @JsonProperty("reason")
     private OrderCancellationCode reason;
 
+    /**
+     * Chave de idempotência opcional, com até 100 caracteres. Com ela, repetir o mesmo PUT (retry após timeout) não
+     * cancela de novo; sem ela, cada requisição é um novo cancelamento.
+     */
+    @JsonProperty("eventId")
+    private String eventId;
+
     public OrderItemPartialCancellationResource() {
     }
 
     public OrderItemPartialCancellationResource(BigDecimal quantity, OrderCancellationCode reason) {
         this.quantity = quantity;
         this.reason = reason;
+    }
+
+    public OrderItemPartialCancellationResource(BigDecimal quantity, OrderCancellationCode reason, String eventId) {
+        this(quantity, reason);
+        this.eventId = eventId;
     }
 
     public BigDecimal getQuantity() {
@@ -39,11 +51,20 @@ public class OrderItemPartialCancellationResource {
         this.reason = reason;
     }
 
+    public String getEventId() {
+        return eventId;
+    }
+
+    public void setEventId(String eventId) {
+        this.eventId = eventId;
+    }
+
     @Override
     public String toString() {
         return MoreObjects.toStringHelper(this)
             .add("quantity", quantity)
             .add("reason", reason)
+            .add("eventId", eventId)
             .toString();
     }
 }

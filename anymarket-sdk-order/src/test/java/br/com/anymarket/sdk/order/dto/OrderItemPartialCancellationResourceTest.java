@@ -51,4 +51,16 @@ public class OrderItemPartialCancellationResourceTest {
         assertEquals(0, new BigDecimal("3").compareTo(resource.getQuantity()));
         assertEquals(OrderCancellationCode.WITHOUT_STOCK, resource.getReason());
     }
+
+    @Test
+    public void should_send_event_id_only_when_informed() throws Exception {
+        String withKey = mapper.writeValueAsString(
+            new OrderItemPartialCancellationResource(BigDecimal.ONE, OrderCancellationCode.WITHOUT_STOCK, "erp-123"));
+        OrderItemPartialCancellationResource read = mapper.readValue(withKey, OrderItemPartialCancellationResource.class);
+
+        assertTrue(withKey.contains("\"eventId\":\"erp-123\""));
+        assertEquals("erp-123", read.getEventId());
+        assertNull(new OrderItemPartialCancellationResource(BigDecimal.ONE, OrderCancellationCode.WITHOUT_STOCK)
+            .getEventId());
+    }
 }
