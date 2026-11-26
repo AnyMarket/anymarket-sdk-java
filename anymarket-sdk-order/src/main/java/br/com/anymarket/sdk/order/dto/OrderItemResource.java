@@ -53,6 +53,10 @@ public class OrderItemResource {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private OrderItemPartialCancellationResource partialCancellation;
 
+
+    @JsonProperty(value = "cancellationItemMetadata", access = JsonProperty.Access.WRITE_ONLY)
+    private List<CancellationItemMetadata> cancellationItemMetadata;
+
     @JsonProperty("idInMarketPlace")
     private String idInMarketPlace;
 
@@ -216,6 +220,14 @@ public class OrderItemResource {
         this.partialCancellation = partialCancellation;
     }
 
+    public List<CancellationItemMetadata> getCancellationItemMetadata() {
+        return cancellationItemMetadata;
+    }
+
+    public void setCancellationItemMetadata(List<CancellationItemMetadata> cancellationItemMetadata) {
+        this.cancellationItemMetadata = cancellationItemMetadata;
+    }
+
     public SimpleProductResource getProduct() {
         return product;
     }
@@ -241,6 +253,7 @@ public class OrderItemResource {
             .add("officialStoreName", officialStoreName)
             .add("product", product)
             .add("partialCancellation", partialCancellation)
+            .add("cancellationItemMetadata", cancellationItemMetadata)
             .toString();
     }
 }
