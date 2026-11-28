@@ -114,7 +114,7 @@ public class OrderServicePackageCancellationTest {
     }
 
     @Test
-    public void should_send_the_marker_only_on_the_packages_to_cancel() throws Exception {
+    public void should_send_the_marker_only_on_the_packages_to_cancel_when_serializing_the_order() throws Exception {
         JsonNode packages = objectMapper.readTree(objectMapper.writeValueAsString(order(123L, keep(PACKAGE_1), cancel(PACKAGE_2))))
             .get("packages");
 
