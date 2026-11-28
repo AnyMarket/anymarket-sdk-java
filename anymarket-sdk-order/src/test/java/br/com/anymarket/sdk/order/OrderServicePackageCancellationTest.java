@@ -39,7 +39,7 @@ public class OrderServicePackageCancellationTest {
     private static final UUID PACKAGE_1 = UUID.fromString("11111111-1111-1111-1111-111111111111");
     private static final UUID PACKAGE_2 = UUID.fromString("22222222-2222-2222-2222-222222222222");
     private static final String CANCELLATION_JSON = "{\"type\":\"PARTIAL_CANCELLATION\",\"reason\":\"OUT_OF_STOCK\","
-        + "\"canceledAt\":\"2026-11-18T11:06:40.000Z\",\"origin\":\"SELLER\"}";
+        + "\"canceledAt\":\"2026-11-18T11:06:40.000Z\",\"origin\":\"ERP\"}";
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private OrderService service;
@@ -140,7 +140,7 @@ public class OrderServicePackageCancellationTest {
         assertEquals("PARTIAL_CANCELLATION", pkg.getCancellation().getType());
         assertEquals("OUT_OF_STOCK", pkg.getCancellation().getReason());
         assertEquals(new Date(1795000000000L), pkg.getCancellation().getCanceledAt());
-        assertEquals("SELLER", pkg.getCancellation().getOrigin());
+        assertEquals("ERP", pkg.getCancellation().getOrigin());
     }
 
     @Test
