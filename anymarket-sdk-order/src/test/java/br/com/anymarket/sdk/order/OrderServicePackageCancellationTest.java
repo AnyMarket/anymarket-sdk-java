@@ -36,6 +36,7 @@ import static org.mockito.Mockito.when;
 public class OrderServicePackageCancellationTest {
 
     private static final String API_ENDPOINT = "http://hom-api.anymarket.com.br/v2";
+    private static final Long ORDER_ID = 123L;
     private static final UUID PACKAGE_1 = UUID.fromString("11111111-1111-1111-1111-111111111111");
     private static final UUID PACKAGE_2 = UUID.fromString("22222222-2222-2222-2222-222222222222");
     private static final String CANCELLATION_JSON = "{\"type\":\"PARTIAL_CANCELLATION\",\"reason\":\"OUT_OF_STOCK\","
@@ -70,7 +71,7 @@ public class OrderServicePackageCancellationTest {
     @Test
     public void should_put_the_order_with_the_marked_packages_when_cancelling_packages() {
         Order returned = mock(Order.class);
-        Order order = order(123L, keep(PACKAGE_1), cancel(PACKAGE_2));
+        Order order = order(ORDER_ID, keep(PACKAGE_1), cancel(PACKAGE_2));
 
         try (MockedStatic<AnyMarketRestDSL> dsl = Mockito.mockStatic(AnyMarketRestDSL.class)) {
             RestRequestWithBody mockPut = mock(RestRequestWithBody.class);
@@ -85,7 +86,7 @@ public class OrderServicePackageCancellationTest {
             Order result = service.cancelPackages(order, new ModuleOriginHeader("TEST"));
 
             assertSame(returned, result);
-            verify(mockPut).routeParam("id", "123");
+            verify(mockPut).routeParam("id", ORDER_ID.toString());
             verify(mockPut).body(order);
         }
     }
@@ -102,20 +103,20 @@ public class OrderServicePackageCancellationTest {
 
     @Test(expected = IllegalArgumentException.class)
     public void should_refuse_when_no_package_is_marked() {
-        service.cancelPackages(order(123L, keep(PACKAGE_1)));
+        service.cancelPackages(order(ORDER_ID, keep(PACKAGE_1)));
     }
 
     @Test(expected = IllegalArgumentException.class)
     public void should_refuse_when_packages_are_absent() {
         Order order = new Order();
-        order.setId(123L);
+        order.setId(ORDER_ID);
 
         service.cancelPackages(order);
     }
 
     @Test
     public void should_send_the_marker_only_on_the_packages_to_cancel_when_serializing_the_order() throws Exception {
-        JsonNode packages = objectMapper.readTree(objectMapper.writeValueAsString(order(123L, keep(PACKAGE_1), cancel(PACKAGE_2))))
+        JsonNode packages = objectMapper.readTree(objectMapper.writeValueAsString(order(ORDER_ID, keep(PACKAGE_1), cancel(PACKAGE_2))))
             .get("packages");
 
         assertFalse(packages.get(0).has("partialCancellation"));
@@ -133,7 +134,7 @@ public class OrderServicePackageCancellationTest {
 
     @Test
     public void should_read_the_cancellation_of_the_package_when_reading_the_order() throws Exception {
-        Order order = objectMapper.readValue("{\"id\":123,\"packages\":[{\"packageItemId\":\"" + PACKAGE_2
+        Order order = objectMapper.readValue("{\"id\":" + ORDER_ID + ",\"packages\":[{\"packageItemId\":\"" + PACKAGE_2
             + "\",\"cancellation\":" + CANCELLATION_JSON + "}]}", Order.class);
 
         OrderPackageResourceTrackingCode pkg = order.getPackages().get(0);
