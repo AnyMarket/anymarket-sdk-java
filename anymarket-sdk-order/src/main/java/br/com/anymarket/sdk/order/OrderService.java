@@ -220,6 +220,30 @@ public class OrderService {
             .to(Order.class);
     }
 
+    /**
+     * Cancela pacotes ainda não faturados pelo {@code PUT /orders/{id}}: marque com {@code partialCancellation} os
+     * pacotes de {@code packages} a cancelar. Com pacote marcado, a chamada só cancela pacotes: o status e o restante
+     * do corpo são ignorados e nada da venda é alterado (para atualizar a venda, faça outra chamada). O status não é
+     * necessário: o status de venda com pacotes só muda pelo consolidador dos pacotes, e {@code CANCELED} sem nenhum
+     * pacote marcado é recusado. Só vale para venda com pacotes; em venda sem pacotes, use {@link #cancelItemsPartially}. Pacote com
+     * nota, rastreio ou entrega, pacote já cancelado e venda cancelada são recusados; em canal que não aceita
+     * cancelamento parcial de pacote, todos os pacotes ativos precisam ser marcados. Qualquer recusa desfaz a chamada
+     * inteira.
+     */
+    public Order cancelPackages(Order order, IntegrationHeader... headers) {
+        checkNotNull(order, "Erro ao cancelar pacotes do pedido: Dados não encontrados.");
+        checkNotNull(order.getId(), "Erro ao cancelar pacotes do pedido: Id não informado");
+        checkArgument(order.getPackages() != null && order.getPackages().stream()
+                .anyMatch(pkg -> pkg != null && pkg.getPartialCancellation() != null),
+            "Erro ao cancelar pacotes do pedido: Nenhum pacote com cancelamento informado");
+        return put(orderByIdUrl())
+            .body(order)
+            .headers(addModuleOriginHeader(headers, this.moduleOrigin))
+            .routeParam("id", order.getId().toString())
+            .getResponse()
+            .to(Order.class);
+    }
+
     public void updatePartnerIdOrder(Order order, IntegrationHeader... headers) {
         checkNotNull(order, "Erro ao atualizar pedido: Dados não encontrados.");
         checkNotNull(order.getId(), "Erro ao atualizar pedido: Id não informado");
