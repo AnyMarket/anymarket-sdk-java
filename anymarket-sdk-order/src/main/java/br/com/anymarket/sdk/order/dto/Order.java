@@ -188,9 +188,6 @@ public class Order {
     @JsonProperty("hasPackages")
     private boolean hasPackages;
 
-    @JsonProperty("hasPartialCancellation")
-    private boolean hasPartialCancellation;
-
     @JsonProperty("discountMetadata")
     private List<DiscountMetadata> discountMetadata = new ArrayList<>();
 
@@ -634,14 +631,6 @@ public class Order {
         this.hasPackages = hasPackages;
     }
 
-    public boolean isHasPartialCancellation() {
-        return hasPartialCancellation;
-    }
-
-    public void setHasPartialCancellation(boolean hasPartialCancellation) {
-        this.hasPartialCancellation = hasPartialCancellation;
-    }
-
     public List<DiscountMetadata> getDiscountMetadata() {
         return discountMetadata;
     }
@@ -693,7 +682,6 @@ public class Order {
                 .add("printTagDate", printTagDate)
                 .add("packages", packages)
                 .add("hasPackages", hasPackages)
-                .add("hasPartialCancellation", hasPartialCancellation)
                 .add("discountMetadata", discountMetadata)
                 .add("lastUpdate", lastUpdate)
                 .toString();
