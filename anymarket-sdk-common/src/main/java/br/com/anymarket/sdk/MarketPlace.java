@@ -257,6 +257,7 @@ public enum MarketPlace {
     TROCAMOTOR_NOVA_API("Trocamotor Nova API"),
     STONE("STONE"),
     FRAVEGA("Fravega"),
+    AMERICANAS("Americanas"),
     VERTEM("Vertem");
 
     private String name;
