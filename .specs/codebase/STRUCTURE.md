@@ -1,6 +1,6 @@
 # Estrutura do Projeto
 
-**Analisado em:** 2026-11-21
+**Analisado em:** 2026-11-26
 
 **Raiz:** `anymarket-sdk-java/`
 
@@ -8,38 +8,60 @@
 
 ```
 anymarket-sdk-java/
-├── pom.xml                      # agregador, versões e plugins
-├── anymarket-sdk-all/           # só pom: agrega todos os módulos
-├── anymarket-sdk-common/        # HTTP, mapper, headers, exceções, paginação
-├── anymarket-sdk-order/         # pedidos, pacotes, reservas, devoluções
-├── anymarket-sdk-product/       # produtos, SKUs, imagens, drafts
-├── anymarket-sdk-stock/ ... anymarket-sdk-variation/   # demais recursos
+├── pom.xml                       # agregador, dependencyManagement, plugins
+├── .gitlab-ci.yml                # inclui pipelines-anymarket
+├── AGENTS.md                     # manifesto de visibilidade (enums)
 ├── docs/API_VISIBILITY.md
-├── AGENTS.md
-└── .gitlab-ci.yml
+├── create-marketplace.xml        # Ant: gera constante no enum MarketPlace
+├── createmarketplace.xml         # Ant: versão antiga (marketplace fixo "Steck")
+├── anymarket-sdk-common/         # núcleo compartilhado
+│   └── src/main/java/br/com/anymarket/sdk/
+│       ├── MarketPlace.java, SDKConstants.java, SKU*.java
+│       ├── http/ (HttpService, Response, Mapper, restdsl/, headers/, filters/)
+│       ├── dto/, exception/, paging/, resource/, serializer/, util/
+├── anymarket-sdk-<recurso>/      # um por recurso
+│   └── src/{main,test}/java/br/com/anymarket/sdk/<recurso>/{*Service, dto/, filters/}
+└── anymarket-sdk-all/            # assembly de todos os módulos (sem código)
 ```
 
 ## Organização por Módulo
 
-| Módulo | Classes main / teste | Arquivos-chave |
+| Módulo | Arquivos main / test | Arquivos-chave |
 |---|---|---|
-| `anymarket-sdk-common` | 44 / 7 | `http/HttpService.java`, `http/restdsl/*`, `http/Mapper.java`, `exception/*`, `SDKConstants.java` |
-| `anymarket-sdk-order` | 80 / 35 | `order/OrderService.java`, `OrderPackageService.java`, `OrderReservationService.java`, `OrderReturnService.java`, `order/dto/*` |
-| `anymarket-sdk-product` | 60 / 6 | `product/`, `draft/sdk/`, `productsync/`, `feed/`, `i18any/` |
-| `anymarket-sdk-stock` | 9 / 1 | estoque |
-| `anymarket-sdk-template` | 10 / 1 | templates de anúncio |
-| `anymarket-sdk-freight` | 8 / 2 | frete |
-| demais (`brand`, `callback`, `campaign`, `categories`, `delegator`, `fileimport`, `marketplaces`, `monitor`, `parameter`, `printtag`, `profile`, `question`, `variation`, `automatic-message`) | 1–6 / 0–2 | um `Service` + DTOs |
-| `anymarket-sdk-all` | 0 / 0 | só dependências |
+| `anymarket-sdk-common` | 44 / 7 | `MarketPlace.java`, `http/HttpService.java`, `http/restdsl/*` |
+| `anymarket-sdk-order` | 79 / 34 | `OrderService`, `OrderPackageService`, `OrderReservationService`, `OrderReturnService` |
+| `anymarket-sdk-product` | 60 / 6 | `ProductService`, `SkuService`, `SkuMarketPlaceService`, `ImageService`, `TransmissionService` |
+| `anymarket-sdk-template` | 10 / 1 | `AbstractTemplateService`, `TitleTemplateService`, `ImageTemplateService` |
+| `anymarket-sdk-stock` | 9 / 1 | `StockService` |
+| `anymarket-sdk-freight` | 8 / 2 | `FreightService` |
+| `anymarket-sdk-categories` | 6 / 1 | `CategoryService` |
+| `anymarket-sdk-callback` | 6 / 1 | `CallbackService` |
+| `anymarket-sdk-parameter` | 6 / 0 | `ParameterValueService`, `ParameterXmlNfeImpoterService` |
+| `anymarket-sdk-monitor` | 4 / 1 | `MonitorService` |
+| `anymarket-sdk-printtag` | 4 / 0 | `PrintTagService` (pacote `sdk.order`) |
+| `anymarket-sdk-question` | 4 / 2 | `QuestionService`, `AnswerService` |
+| `anymarket-sdk-variation` | 4 / 1 | `VariationService` |
+| `anymarket-sdk-brand` | 3 / 1 | `BrandService` |
+| `anymarket-sdk-marketplaces` | 3 / 1 | `MarketPlacesService` |
+| `anymarket-sdk-profile` | 3 / 1 | `SellerProfileService` |
+| `anymarket-sdk-automatic-message` | 2 / 1 | `AutomaticMessageService` |
+| `anymarket-sdk-campaign` | 2 / 1 | `CampaignService` |
+| `anymarket-sdk-fileimport` | 2 / 0 | `FileImportService` (pacote `br.com.anymarket.fileimport`) |
+| `anymarket-sdk-delegator` | 1 / 1 | `DelegatorService` |
+| `anymarket-sdk-all` | 0 / 0 | `pom.xml` (assembly) |
 
 ## Onde as coisas moram
 
-**Operação de um recurso:** `anymarket-sdk-<recurso>/src/main/java/br/com/anymarket/sdk/<recurso>/<Recurso>Service.java`
-**Contrato JSON:** `.../<recurso>/dto/`
-**Filtros de listagem:** `.../<recurso>/filters/` (ex.: `order/filters/`)
-**Infra HTTP compartilhada:** `anymarket-sdk-common/src/main/java/br/com/anymarket/sdk/http/`
-**Configuração de endpoint:** `SDKConstants.java` e construtor de cada `Service`
+**Novo marketplace (canal):** `anymarket-sdk-common/src/main/java/br/com/anymarket/sdk/MarketPlace.java` (+ teste em `anymarket-sdk-common/src/test/java/br/com/anymarket/sdk/MarketPlaceTest.java`).
 
-## Arquivos soltos na raiz
+**Novo endpoint de um recurso:**
+- Chamada HTTP: `anymarket-sdk-<recurso>/.../<Recurso>Service.java`
+- Payload: `anymarket-sdk-<recurso>/.../dto/`
+- Query params: `anymarket-sdk-<recurso>/.../filters/`
 
-`create-marketplace.xml`, `createmarketplace.xml`, `pom.pom.bak` e `.pom.xml.swp` estão versionados e não participam do build (ver CONCERNS).
+**Configuração (endpoints/headers):** `anymarket-sdk-common/.../SDKConstants.java`, `.../http/headers/`.
+
+## Diretórios Especiais
+
+**`.specs/`:** mapa spec-driven exigido pelo job `spec_validation` do pipeline de MR.
+**`.gitlab/CODEOWNERS`:** donos do código para aprovação de MR.

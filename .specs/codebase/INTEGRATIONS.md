@@ -1,26 +1,33 @@
 # Integrações Externas
 
-**Analisado em:** 2026-11-21
+**Analisado em:** 2026-11-26
 
-## API ANYMARKET V2
+## Integrações de API
 
-**Propósito:** única integração da biblioteca: todos os services chamam a API pública V2.
-**Implementação:** `anymarket-sdk-common/src/main/java/br/com/anymarket/sdk/http/` (Unirest via `AnyMarketRestDSL` ou `HttpService`).
-**Configuração:** endpoint passado no construtor de cada `Service`; sem ele, `SDKConstants.ANYMARKET_HOMOLOG_API_ENDPOINT` (`http://hom-api.anymarket.com.br/v2`). Também existem `ANYMARKET_PRODUCTION_API_ENDPOINT` e `ANYMARKET_SANDBOX_API_ENDPOINT`, e a chave de propriedade `anymarket.api.endpoint`.
-**Autenticação:** token do chamador em `IntegrationHeader` (`http/headers/AnymarketTokenHeader.java`); a lib não guarda credencial.
-**Headers adicionais:** `x-module-origin` (`ModuleOriginHeader`, `SDKConstants.ANYMARKET_MODULE_ORIGIN_HEADER`), content-type (`ContentTypeHeader`, `AnymarketContentTypes`), padrão de totais do pedido (`NewOrderTotalsPatternHeader`).
+### API v2 do ANYMARKET
 
-### Endpoints-chave (exemplos do módulo de pedidos)
+**Propósito:** única API consumida pela biblioteca; todos os services são clientes dela.
+**Localização:** `anymarket-sdk-*/.../*Service.java`, transporte em `anymarket-sdk-common/.../http/` (Unirest 1.4.7).
+**Endpoints base** (`anymarket-sdk-common/.../SDKConstants.java`):
+- Produção: `http://api.anymarket.com.br/v2`
+- Sandbox: `http://sandbox-api.anymarket.com.br/v2`
+- Homolog (default quando `apiEndPoint` vem vazio): `http://hom-api.anymarket.com.br/v2`
+**Autenticação:** token repassado pelo consumidor como `IntegrationHeader` (`http/headers/AnymarketTokenHeader.java`); a lib não guarda credencial.
+**Headers adicionados pela lib:** `x-module-origin` (`ModuleOriginHeader`, quando o service recebe `origin`), padrão de totais de pedido (`NewOrderTotalsPatternHeader`, sempre, em `RestGetRequest.headers`), `Content-Type` (`ContentTypeHeader`, `AnymarketContentTypes`).
+**Endpoints-chave (amostra):** `/orders/{id}`, `/orders/{marketplace}/{id}/status`, `/orders` (paginado com filtros), `/brands`.
 
-- `GET /orders/{id}`, `GET /orders` com filtros (`order/filters/`), `GET /orders/{marketplace}/{id}/status` — `OrderService.java`
-- `PUT /orders/{id}` com a venda completa e `items[].partialCancellation` nos itens a cancelar — `OrderService.cancelItemsPartially(Order)` (o PUT da V2 regrava `partnerId`/`partnerNumber` com o corpo)
-- Pacotes, reservas e devoluções — `OrderPackageService.java`, `OrderReservationService.java`, `OrderReturnService.java`
+## Infraestrutura de build e distribuição
 
-## Publicação
+**Nexus:** publicação de releases/snapshots em `http://nexus.anymarket.internal:8081/repository/maven-{releases,snapshots}/` (`pom.xml`, `distributionManagement`).
+**SonarQube:** `SONAR_ANY_HOST_URL` / `SONAR_ANY_TOKEN` por variável de ambiente (profile `sonar`).
+**Pipelines:** `anymarket/pipelines-anymarket` (`ci-cd-base-config.yml`, `visibility-manifest.yml`), que inclui os jobs `project_patterns`, `spec_validation`, `build_project`, `sonar_scan`.
+**Manifesto de visibilidade:** `<artifactId>-<versão>-visibility.json` publicado com o jar de `anymarket-sdk-all`, consumido pelo docs-sync de `anymarket/docs` (`AGENTS.md`).
 
-**Nexus interno:** releases e snapshots em `nexus.anymarket.internal:8081` (`distributionManagement` em `pom.xml`).
-**Manifesto de visibilidade:** o CI publica `<artifactId>-<versão>-visibility.json` só com os enums, artefato `anymarket-sdk-all` (`.gitlab-ci.yml`, `AGENTS.md`).
+## Geração de marketplace
+
+**Job:** `generate_marketplace` (orquestrado pela skill/job generate-marketplace, junto de Core, Frontend v3 e Api Marketplaces).
+**Implementação:** `create-marketplace.xml` recebe `MARKETPLACE_ENUM`, `MARKETPLACE_NAME`, `IS_PRODUCTION`; em sandbox insere `ENUM("Nome")` no `MarketPlace.java` por `replaceregexp` e faz `git add`; em produção só ecoa e ignora.
 
 ## Webhooks / Jobs em Background
 
-Não há: a biblioteca não recebe chamadas nem roda processos próprios.
+Nenhum — a biblioteca não expõe endpoints nem consome filas. O enum `MarketPlace.getQueueName()` apenas fornece o nome de fila usado pelos consumidores.

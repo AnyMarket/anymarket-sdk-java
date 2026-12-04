@@ -1,59 +1,79 @@
 # Concerns da Base de Código
 
-**Data da análise:** 2026-11-21
+**Data da análise:** 2026-11-26
 
-## Considerações de Segurança
+## Áreas Frágeis
 
-**Endpoints padrão em HTTP sem TLS:**
+**Enum `MarketPlace` (catálogo compartilhado de canais):**
 
-- Risco: `SDKConstants.java` define produção, sandbox e homolog como `http://...`; quem usa o default trafega o token em claro.
-- Arquivos: `anymarket-sdk-common/src/main/java/br/com/anymarket/sdk/SDKConstants.java`
-- Mitigação atual: o consumidor pode passar o endpoint no construtor do `Service`.
-- Recomendações: trocar os defaults para `https://` e tornar as constantes `final` (hoje são `public static` mutáveis).
+- Arquivos: `anymarket-sdk-common/src/main/java/br/com/anymarket/sdk/MarketPlace.java`, `create-marketplace.xml`
+- Por que é frágil: ~247 constantes consumidas por todos os serviços via `anymarket-sdk-all`; o nome da constante vira rota (`/orders/{marketplace}/...` em `OrderService`) e nome de fila (`getQueueName()`), e os valores aparecem na doc pública dos consumidores (`AGENTS.md`).
+- Falhas comuns: renomear/remover constante quebra consumidores e o docs-sync; regex do Ant (`;(\s*)private String name`) depende do layout exato do fim do enum.
+- Modificação segura: só **acrescentar** no fim da lista; nunca renomear/remover sem alinhar com os consumidores e com o time de `anymarket/docs`.
+- Cobertura: `MarketPlaceTest.java` cobre `fromName`, `nameContaining`, `getQueueName`.
 
-**Token no `toString` do header:**
+**Mapeamento de erro HTTP duplicado e divergente:**
 
-- Risco: `AnymarketTokenHeader.toString()` inclui o valor do `gumgaToken`; qualquer log do header (ou de uma coleção de headers) vaza a credencial.
-- Arquivos: `anymarket-sdk-common/src/main/java/br/com/anymarket/sdk/http/headers/AnymarketTokenHeader.java`
-- Recomendações: mascarar o token no `toString`.
-
-## Dependências em Risco
-
-**Bibliotecas antigas e fixadas:**
-
-- Problema: `jackson-databind` 2.6.2, `guava` 18.0, `commons-lang3` 3.4 e `unirest-java` 1.4.7 (fixado por comentário no `pom.xml`). São linhas antigas, sem atualização de segurança há anos; o job `gemnasium-maven-dependency_scanning` do pipeline é quem lista os CVEs vigentes.
-- Arquivos: `pom.xml` (`<properties>`), `anymarket-sdk-common/pom.xml`
-- Impacto: risco transitivo para todo consumidor de `anymarket-sdk-all`.
-- Correção: atualizar em MR próprio, validando a compatibilidade do Unirest (motivo do pin) e rodando `mvn test` em todos os módulos.
+- Arquivos: `anymarket-sdk-common/.../http/HttpService.java`, `.../http/restdsl/RestGetRequest.java`
+- Por que é frágil: `HttpService` trata 403 como `UnauthorizedException`, 502/503/505 como "serviço indisponível" e propaga `resources`; `RestGetRequest` trata qualquer ≥500 como `HttpServerException`, só 401 como não autorizado (403 vira `HttpClientException`) e descarta `resources`. Falha de conexão: `HttpService` → `HttpServerException(500)`, DSL → `RuntimeException`.
+- Impacto: o mesmo erro da API gera exceção diferente conforme o service usado.
+- Correção: extrair um único tradutor de erro em `common` e usá-lo nos dois caminhos.
 
 ## Tech Debt
 
-**Dois estilos de cliente HTTP em paralelo:**
+**Logs com `System.out.println`:**
 
-- Problema: `HttpService` (herança) e `restdsl/AnyMarketRestDSL` (fluente) repetem o mapeamento de erro.
-- Arquivos: `http/HttpService.java`, `http/restdsl/RestGetRequest.java`, `http/restdsl/RestRequestWithBody.java`
-- Impacto: correção de tratamento de erro precisa ser feita em três lugares.
-- Correção: centralizar o `checkGenericErrorToThrowGenericException` num utilitário único e migrar services antigos para o DSL.
+- Arquivos: `HttpService.checkGenericErrorToThrowGenericException`, `RestGetRequest.checkGenericErrorToThrowGenericException` (7 ocorrências de `System.out.println`/`printStackTrace` em `src/main`)
+- Impacto: erro de parse do corpo de erro some do log estruturado dos consumidores.
+- Correção: usar slf4j (já é dependência).
 
-**Erro de parse engolido com `System.out.println`:**
+**Arquivos órfãos na raiz:**
 
-- Problema: falha ao ler `ErrorDTO` é impressa no stdout e a exceção segue com o corpo bruto; `SDKUrlEncoder` usa `printStackTrace`.
-- Arquivos: `http/HttpService.java`, `http/restdsl/RestGetRequest.java`, `http/restdsl/RestRequestWithBody.java`, `util/SDKUrlEncoder.java`
-- Correção: usar o SLF4J já declarado como dependência.
+- Arquivos: `createmarketplace.xml` (marketplace fixo "Steck"), `pom.pom.bak`, `.pom.xml.swp`, `.travis.yml` (oraclejdk8), `README.md` dizendo que o repositório não é mantido
+- Impacto: confunde quem procura o script de geração correto (`create-marketplace.xml`).
+- Correção: remover os órfãos e atualizar o README.
 
-**Arquivos sem uso versionados na raiz:**
+**Pacotes fora do padrão:**
 
-- Problema: `.pom.xml.swp`, `pom.pom.bak`, `create-marketplace.xml`, `createmarketplace.xml` e `.travis.yml` (oraclejdk8) não participam do build atual.
-- Correção: remover em MR de limpeza e adicionar `*.swp`/`*.bak` ao `.gitignore`.
+- Arquivos: `anymarket-sdk-fileimport` (`br.com.anymarket.fileimport`), `anymarket-sdk-printtag` (`br.com.anymarket.sdk.order`)
+- Impacto: colisão de pacote entre `printtag` e `order`; descoberta difícil.
+- Correção: alinhar em release major (quebra de API para consumidores).
 
-**Código não relacionado à API no módulo de produto:**
+## Dependências em Risco
 
-- Problema: `anymarket-sdk-product` tem pacotes fora de `br.com.anymarket.sdk` (`draft/sdk/Run.java` com `main`, `productsync`, `feed`, `i18any`).
-- Correção: confirmar uso e mover ou remover.
+**Unirest 1.4.7:**
+
+- Risco: biblioteca descontinuada; fixada por comentário no `pom.xml` ("Nao atualizar para 1.4.8").
+- Impacto: todo transporte HTTP da lib depende dela.
+- Plano de migração: encapsular atrás de `HttpService`/DSL (já é o ponto único) e migrar para cliente mantido.
+
+**Guava 18.0 / commons-lang3 3.4 / slf4j 1.7.2:**
+
+- Risco: versões antigas; verificar advisories no `security_gate`/dependency scanning.
+- Plano: atualizar via `dependencyManagement` do pom raiz.
+
+**Versão de Jackson ambígua:**
+
+- Risco: propriedade `jackson.version` 2.6.2 convive com `jackson-bom` 2.17.0 importado no mesmo `dependencyManagement`.
+- Correção: remover a propriedade e o `jackson-databind` explícito, deixando só o BOM.
 
 ## Lacunas de Cobertura de Testes
 
-- `anymarket-sdk-fileimport`, `anymarket-sdk-parameter` e `anymarket-sdk-printtag` não têm teste (contagem por módulo em `STRUCTURE.md`).
-- `anymarket-sdk-product` tem 6 testes para 60 classes.
-- Não há teste de integração contra a API (nem com servidor HTTP falso): o contrato só é verificado por mock do DSL.
-- Correção: priorizar teste por mock do DSL nos services sem cobertura antes de mudar comportamento neles.
+**Módulos sem teste:**
+
+- O que não é testado: `anymarket-sdk-fileimport`, `anymarket-sdk-parameter`, `anymarket-sdk-printtag`
+- Risco: regressão em chamadas de upload de arquivo, parâmetros/NF-e e etiquetas passa despercebida.
+- Prioridade: Média
+- Dificuldade de testar: baixa — seguir o padrão `mockStatic`/spy de `OrderServiceTest`/`BrandServiceTest`.
+
+**Sem testes de integração:**
+
+- O que não é testado: contrato real com a API v2 (serialização ponta a ponta).
+- Risco: mudança de payload na API só é detectada pelos consumidores.
+- Prioridade: Baixa
+- Dificuldade: exige mock de servidor HTTP (ex.: WireMock).
+
+---
+
+_Auditoria de concerns: 2026-11-26_
+_Atualize conforme issues forem resolvidas ou novas forem descobertas_

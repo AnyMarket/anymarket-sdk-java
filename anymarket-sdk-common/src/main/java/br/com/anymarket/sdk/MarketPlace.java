@@ -256,7 +256,9 @@ public enum MarketPlace {
     NINETY_NINE_FOOD("99 Food"),
     TROCAMOTOR_NOVA_API("Trocamotor Nova API"),
     STONE("STONE"),
-    FRAVEGA("Fravega");
+    FRAVEGA("Fravega"),
+    AMERICANAS("Americanas"),
+    VERTEM("Vertem");
 
     private String name;
     private final boolean specificConsumer;

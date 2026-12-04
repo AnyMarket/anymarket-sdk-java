@@ -1,63 +1,74 @@
 # Arquitetura
 
-**Analisado em:** 2026-11-21
+**Analisado em:** 2026-11-26
 
-**Padrão:** biblioteca modular — um módulo Maven por recurso da API, todos sobre um núcleo comum (`anymarket-sdk-common`) e reunidos pelo agregador `anymarket-sdk-all`.
+**Padrão:** biblioteca modular (Maven multi-módulo), um módulo por recurso da API v2, todos dependentes de `anymarket-sdk-common`.
 
 ## Estrutura de Alto Nível
 
 ```
-consumidor (ERP, integrador, serviços internos)
-        │  depende de br.com.anymarket.sdk:anymarket-sdk-all
-        ▼
-anymarket-sdk-<recurso>  (order, product, stock, freight, ...)
-   └── <Recurso>Service  ──►  anymarket-sdk-common
-                                ├── http/restdsl (AnyMarketRestDSL → Unirest)
-                                ├── http/HttpService (estilo antigo)
-                                ├── http/Mapper (Jackson)
-                                ├── http/headers (IntegrationHeader e afins)
-                                └── exception (hierarquia AnymarketSDKException)
-        ▼
-API ANYMARKET V2 (HTTP/JSON)
+anymarket-sdk-java (pom agregador, packaging=pom)
+├── anymarket-sdk-common      → HTTP, DSL REST, headers, exceções, paginação, enum MarketPlace
+├── anymarket-sdk-<recurso>   → Service + dto/ + filters/ por recurso (order, product, stock, ...)
+└── anymarket-sdk-all         → jar agregado (maven-assembly) que os consumidores declaram
 ```
+
+Consumidores pinam `br.com.anymarket.sdk:anymarket-sdk-all` (`.gitlab-ci.yml`, `VISIBILITY_MANIFEST_ARTIFACT`). O pom raiz não é declarado como dependência por ninguém (`AGENTS.md`).
 
 ## Padrões Identificados
 
 ### Service por recurso
 
-**Localização:** `anymarket-sdk-*/src/main/java/br/com/anymarket/sdk/<recurso>/<Recurso>Service.java`
-**Propósito:** expor as operações de um recurso da API como métodos Java.
-**Implementação:** a classe recebe o endpoint base no construtor (default `SDKConstants.ANYMARKET_HOMOLOG_API_ENDPOINT` quando vazio) e, opcionalmente, o `moduleOrigin`, enviado no header `x-module-origin`. Cada método valida a entrada com `checkNotNull` do Guava, monta a URL com `routeParam` e converte a resposta com `Response.to(...)`.
-**Exemplo:** `anymarket-sdk-order/src/main/java/br/com/anymarket/sdk/order/OrderService.java` (`getOrder`, `cancelItemsPartially`).
+**Localização:** `anymarket-sdk-*/src/main/java/br/com/anymarket/sdk/<recurso>/*Service.java`
+**Propósito:** encapsular as chamadas REST de um recurso da API v2.
+**Implementação:** construtor recebe `apiEndPoint` (cai para `SDKConstants.ANYMARKET_HOMOLOG_API_ENDPOINT` se vazio) e opcionalmente `origin`, propagado como header `x-module-origin` via `AnymarketHeaderUtils.addModuleOriginHeader`. Métodos recebem `IntegrationHeader... headers` (token etc.).
+**Exemplo:** `anymarket-sdk-order/.../OrderService.java`, `anymarket-sdk-brand/.../BrandService.java`
 
-### DSL fluente de requisição
+### Dois estilos de cliente HTTP coexistentes
 
-**Localização:** `anymarket-sdk-common/src/main/java/br/com/anymarket/sdk/http/restdsl/`
-**Propósito:** encapsular Unirest em chamadas encadeadas (`get(url).headers(...).routeParam(...).getResponse().to(T)`).
-**Implementação:** `AnyMarketRestDSL` (fábrica estática), `RestGetRequest`, `RestRequestWithBody`.
-**Observação:** convive com o estilo antigo de herança de `HttpService` (`http/HttpService.java`, métodos `get/post/put/execute`).
+1. **Herança de `HttpService`** (`anymarket-sdk-common/.../http/HttpService.java`): métodos protegidos `get/post/put/delete/patch/postFile` + `execute(BaseRequest)`. Ex.: `BrandService`, `CategoryService`, `FreightService`, `CallbackService`, `OrderPackageService`.
+2. **DSL estática `AnyMarketRestDSL`** (`.../http/restdsl/`): `get(url).headers(...).routeParam(...).getResponse().to(T)`. Ex.: `OrderService`, serviços de `product`. Usada em 10 arquivos de `src/main`.
 
-### DTOs Jackson
+Os dois mapeiam erro HTTP de forma **diferente** (ver CONCERNS.md).
 
-**Localização:** `anymarket-sdk-*/src/main/java/.../dto/`
-**Implementação:** POJOs com `@JsonIgnoreProperties(ignoreUnknown = true)` e `@JsonProperty` por campo; getters/setters escritos à mão. Exemplo: `anymarket-sdk-order/.../order/dto/OrderItemResource.java`.
+### Tradução de erro HTTP em exceção
 
-### Mapeamento de erro HTTP para exceção
+**Localização:** `HttpService.checkGenericErrorToThrowGenericException`, `RestGetRequest.checkGenericErrorToThrowGenericException`, `Response.checkNotFound`
+**Implementação:** status ≥ 400 (exceto 404) → `ErrorDTO` lido do corpo → `HttpServerException` (5xx), `UnauthorizedException` (401/403), `HttpClientException` (demais 4xx). 404 vira `NotFoundException` apenas em `Response.to(...)`. Falha de conexão → `HttpServerException(500, "Serviço indisponível...")`.
+**Exemplo:** `anymarket-sdk-common/.../exception/*.java` (todas estendem `AnymarketSDKException extends RuntimeException`).
 
-**Localização:** `HttpService.checkGenericErrorToThrowGenericException` e os equivalentes em `restdsl/RestGetRequest.java` e `restdsl/RestRequestWithBody.java`.
-**Implementação:** status ≥ 400 (menos 404) lê `ErrorDTO` (`message`, `details`, `resources`); 500 → `HttpServerException`; 502/503/505 → `HttpServerException` "Serviço indisponível"; 401/403 → `UnauthorizedException`; demais → `HttpClientException`. Falha de conexão (`UnirestException`) → `HttpServerException` 500.
+### Serialização centralizada
+
+**Localização:** `anymarket-sdk-common/.../http/Mapper.java`
+**Implementação:** `ObjectMapper` singleton estático; visibilidade só por campo (getters ignorados), datas `yyyy-MM-dd'T'HH:mm:ssXXX`, `FAIL_ON_UNKNOWN_PROPERTIES=false`.
+
+### Paginação
+
+**Localização:** `.../paging/Page.java`, `PageMetadata.java`, `http/PageableService.java`, `resource/Link.java`
+**Implementação:** `Page<T>` com links HATEOAS; serviços paginados seguem link `next` (ex.: `OrderService.NEXT_PAGE`).
+
+### Filtros de consulta
+
+**Localização:** `anymarket-sdk-*/.../filters/`, contrato `http/filters/ApiFilter.java`
+**Implementação:** cada filtro expõe `getKey()/getValue()` e vira query string via `RestGetRequest.filters(...)`.
+
+### Enum `MarketPlace` como catálogo de canais
+
+**Localização:** `anymarket-sdk-common/src/main/java/br/com/anymarket/sdk/MarketPlace.java` (~247 constantes)
+**Propósito:** identificador de canal compartilhado por todos os serviços (rota `/orders/{marketplace}/...`, nome de fila via `getQueueName()`, flags `specificConsumer`, `anyBindEnabled`, `allowsChangeIdInMarketplace`).
+**Implementação:** constantes geradas pelo job `generate_marketplace` através de `create-marketplace.xml` (regex que insere `NOME("Descrição")` antes do `;`). Ex.: commit `a54b53af New Marketplace VERTEM`.
 
 ## Fluxos de Dados
 
-### Chamada típica (ex.: `OrderService.getOrder`)
+### Chamada típica (estilo DSL)
 
-1. `checkNotNull(idOrder, ...)`.
-2. `AnyMarketRestDSL.get(endpoint + "/orders/{id}")` com os `IntegrationHeader` do chamador (token `gumgaToken`, content-type, origem).
-3. Unirest executa; erro HTTP vira exceção da hierarquia `AnymarketSDKException`.
-4. `Mapper` (Jackson, `FAIL_ON_UNKNOWN_PROPERTIES=false`, datas como ISO) converte o JSON no DTO.
+`OrderService.getOrder(id, headers)` → `AnyMarketRestDSL.get(endpoint + "/orders/{id}")` → `RestGetRequest.headers` (adiciona `x-module-origin` e `NewOrderTotalsPatternHeader`) → `routeParam` → `getResponse()` (Unirest `asString`, checagem de erro) → `Response.to(Order.class)` (Jackson via `Mapper`).
+
+### Chamada típica (estilo HttpService)
+
+`BrandService.insertBrand(brand, headers)` → `post(url, body, headers)` (serializa com `writeValueAsJson`) → `execute(request)` → `Response.to(Brand.class)`.
 
 ## Organização do Código
 
-**Abordagem:** por recurso da API (um módulo Maven por recurso).
-**Pacotes:** `br.com.anymarket.sdk.<recurso>`; exceções históricas: `anymarket-sdk-product` também tem `br.com.anymarket.draft.sdk`, `br.com.anymarket.i18any`, `br.com.anymarket.productsync`, `br.com.anymarket.feed`.
-**Limites de módulo:** os módulos de recurso só dependem de `anymarket-sdk-common`; `anymarket-sdk-all` só agrega (não tem código).
+**Abordagem:** por recurso da API (um módulo Maven por recurso) e, dentro dele, por camada leve (`Service`, `dto/`, `filters/`).
+**Limites de módulo:** módulos de recurso dependem apenas de `common` (via `dependencyManagement` do pom raiz); `anymarket-sdk-all` agrega todos.
