@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>br.com.anymarket.sdk</groupId>
     <artifactId>anymarket-sdk-java</artifactId>
-    <version>0.90.90</version>
+    <version>0.90.91</version>
     <modules>
         <module>anymarket-sdk-stock</module>
         <module>anymarket-sdk-order</module>
@@ -325,7 +325,7 @@
                 <sonar.host.url>${env.SONAR_ANY_HOST_URL}</sonar.host.url>
                 <sonar.token>${env.SONAR_ANY_TOKEN}</sonar.token>
                 <sonar.coverage.jacoco.xmlReportPaths>
-                    ${project.basedir}/target/site/jacoco/jacoco.xml
+                    ${project.basedir}/target/site/jacoco/jacoco.xml,
                     ${project.basedir}/anymarket-api/target/site/jacoco-aggregate/jacoco.xml,
                     ${project.basedir}/../anymarket-api/target/site/jacoco-aggregate/jacoco.xml,
                     ${project.basedir}/../../anymarket-api/target/site/jacoco-aggregate/jacoco.xml,
@@ -335,9 +335,9 @@
                     ${project.basedir}/../../../anymarket-api/target/site/jacoco/jacoco.xml
                 </sonar.coverage.jacoco.xmlReportPaths>
                 <sonar.exclusions>
-                    **/dto/**
+                    **/dto/**,
                     br/com/db1/anymarket/infrastructure/**/*,
-                    br/com/db1/anymarket/presentation/config/**/*
+                    br/com/db1/anymarket/presentation/config/**/*,
                     **/webapp/*
                 </sonar.exclusions>
                 <sonar.coverage.exclusions>
@@ -345,7 +345,7 @@
                     **/anymarket/infrastructure/**,
                     **/anymarket/config/**,
                     **/anymarket/environment/**,
-                    **/anymarket/imposter/**
+                    **/anymarket/imposter/**,
                     **/webapp/*
                 </sonar.coverage.exclusions>
                 <sonar.cpd.exclusions>
