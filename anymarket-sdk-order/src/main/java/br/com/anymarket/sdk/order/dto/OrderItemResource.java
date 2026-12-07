@@ -1,6 +1,7 @@
 package br.com.anymarket.sdk.order.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.google.common.base.MoreObjects;
 import com.google.common.collect.Lists;
@@ -47,6 +48,14 @@ public class OrderItemResource {
 
     @JsonProperty("orderItemId")
     private Long orderItemId;
+
+    @JsonProperty("partialCancellation")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private OrderItemPartialCancellationResource partialCancellation;
+
+
+    @JsonProperty(value = "cancellationItemMetadata", access = JsonProperty.Access.WRITE_ONLY)
+    private List<CancellationItemMetadata> cancellationItemMetadata;
 
     @JsonProperty("idInMarketPlace")
     private String idInMarketPlace;
@@ -203,6 +212,22 @@ public class OrderItemResource {
         this.customizations = customizations;
     }
 
+    public OrderItemPartialCancellationResource getPartialCancellation() {
+        return partialCancellation;
+    }
+
+    public void setPartialCancellation(OrderItemPartialCancellationResource partialCancellation) {
+        this.partialCancellation = partialCancellation;
+    }
+
+    public List<CancellationItemMetadata> getCancellationItemMetadata() {
+        return cancellationItemMetadata;
+    }
+
+    public void setCancellationItemMetadata(List<CancellationItemMetadata> cancellationItemMetadata) {
+        this.cancellationItemMetadata = cancellationItemMetadata;
+    }
+
     public SimpleProductResource getProduct() {
         return product;
     }
@@ -227,6 +252,8 @@ public class OrderItemResource {
             .add("officialStoreId", officialStoreId)
             .add("officialStoreName", officialStoreName)
             .add("product", product)
+            .add("partialCancellation", partialCancellation)
+            .add("cancellationItemMetadata", cancellationItemMetadata)
             .toString();
     }
 }
