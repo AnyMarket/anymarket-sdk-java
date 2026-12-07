@@ -42,4 +42,6 @@ public class OrderPackageUnit {
     private String statusMarketplace;
     private OrderPackageStatus status;
     private List<OrderPackageItemResponse> items;
+    /** Cancelamento do pacote; ausente quando o pacote não foi cancelado. */
+    private OrderPackageResourceCancellation cancellation;
 }

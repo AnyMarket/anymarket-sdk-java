@@ -4,6 +4,7 @@ import br.com.anymarket.sdk.order.dto.DimensionsPackage;
 import br.com.anymarket.sdk.serializer.SDKDateDeserializer;
 import br.com.anymarket.sdk.serializer.SDKDateSerializer;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import lombok.AllArgsConstructor;
@@ -45,4 +46,12 @@ public class OrderPackageResourceTrackingCode {
     private OrderPackageResourceInvoice invoice;
     private OrderPackageResourceTracking tracking;
     private OrderPackageResourceDelivery delivery;
+
+    /** Cancelamento do pacote; só vem nas consultas e é ignorado pela API quando volta no envio. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private OrderPackageResourceCancellation cancellation;
+
+    /** Marca o pacote para cancelamento em {@link br.com.anymarket.sdk.order.OrderService#cancelPackages}. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private OrderPackagePartialCancellationResource partialCancellation;
 }
