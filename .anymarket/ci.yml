@@ -1,0 +1,7 @@
+# DRAFT (manifest_wave.py, 2026-12-09) from the legacy .gitlab-ci.yml, pom.xml, helm-charts and
+# envs/homolog. Nothing here was agreed with the team. GUESS lines are inferences.
+version: 1
+app:
+  type: java
+  kind: library  # KIND: include anymarket/pipelines-anymarket:/dependencies/ci-cd-base-config.yml (build/publish only)
+  java_version: 11
