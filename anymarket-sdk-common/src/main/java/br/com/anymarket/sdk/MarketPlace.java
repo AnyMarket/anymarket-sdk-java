@@ -259,7 +259,8 @@ public enum MarketPlace {
     FRAVEGA("Fravega"),
     AMERICANAS("Americanas"),
     VERTEM("Vertem"),
-    DROGARIAS_SAO_PAULO_E_PACHECO("Drogarias São Paulo e Pacheco");
+    DROGARIAS_SAO_PAULO_E_PACHECO("Drogarias São Paulo e Pacheco"),
+    CYBERPUERTA("CyberPuerta");
 
     private String name;
     private final boolean specificConsumer;
