@@ -1,16 +1,23 @@
 package br.com.anymarket.sdk.order.dto;
 
+import br.com.anymarket.sdk.serializer.SDKDateSerializer;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.Test;
 
+import java.text.SimpleDateFormat;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.Assert.*;
 
 public class OrderPackageUnitTest {
+
+    private static final String CANCELLATION_REASON = "OUT_OF_STOCK";
+    private static final String CANCELLATION_ORIGIN = "ERP";
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -27,6 +34,7 @@ public class OrderPackageUnitTest {
         assertNull(unit.getInvoice());
         assertNull(unit.getTracking());
         assertNull(unit.getDelivered());
+        assertNull(unit.getCancellation());
     }
 
     @Test
@@ -118,5 +126,31 @@ public class OrderPackageUnitTest {
 
         assertEquals(id, unit.getPackageIdItem());
         assertEquals("EXT-77", unit.getExternalId());
+    }
+
+    @Test
+    public void should_serialize_cancellation_with_reason_date_and_origin() throws Exception {
+        Date canceledAt = new Date(1765000000000L);
+        OrderPackageUnit unit = OrderPackageUnit.builder()
+                .packageIdItem(UUID.randomUUID())
+                .cancellation(CancellationPackage.builder()
+                        .reason(CANCELLATION_REASON)
+                        .canceledAt(canceledAt)
+                        .origin(CANCELLATION_ORIGIN)
+                        .build())
+                .build();
+
+        JsonNode cancellation = objectMapper.readTree(objectMapper.writeValueAsString(unit)).get("cancellation");
+
+        assertEquals(CANCELLATION_REASON, cancellation.get("reason").asText());
+        assertEquals(new SimpleDateFormat(SDKDateSerializer.FORMAT).format(canceledAt), cancellation.get("canceledAt").asText());
+        assertEquals(CANCELLATION_ORIGIN, cancellation.get("origin").asText());
+    }
+
+    @Test
+    public void should_omit_cancellation_when_package_is_not_canceled() throws Exception {
+        OrderPackageUnit unit = OrderPackageUnit.builder().packageIdItem(UUID.randomUUID()).build();
+
+        assertFalse(objectMapper.readTree(objectMapper.writeValueAsString(unit)).has("cancellation"));
     }
 }

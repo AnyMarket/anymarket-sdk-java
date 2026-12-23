@@ -23,4 +23,5 @@ public class OrderPackageUnit {
     private InvoicePackage invoice;
     private ShippingPackage tracking;
     private DeliveryPackage delivered;
+    private CancellationPackage cancellation;
 }
